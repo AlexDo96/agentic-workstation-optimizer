@@ -243,7 +243,8 @@ agentic-workstation-optimizer/
 │   └── agent/network-doctor.md                   # Định nghĩa Subagent cho OpenCode
 ├── assets/                                       # Ảnh chụp kết quả đo Speedtest thực tế
 ├── references/
-│   └── router-optimization.md                    # Hướng dẫn cấu hình Modem GPON & Wi-Fi 6 (160MHz)
+│   ├── gpu-tensor-unlock.md                      # Tài liệu nâng cao: Mở khóa Tensor Core RTX 20/30/40 (Zagitta/gpu-unlock)
+│   └── router-optimization.md                    # Hướng dẫn Modem GPON, Wi-Fi 6 (160MHz) & MikroTik/OpenWrt
 ├── scripts/
 │   ├── backup-and-rollback.ps1                   # Tự động sao lưu JSON & khôi phục cài đặt gốc
 │   ├── diagnose-network-ai.ps1                   # Kiểm tra phần cứng, mạng & độ trễ API AI (Read-only)

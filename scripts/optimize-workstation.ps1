@@ -40,15 +40,20 @@ if ($powerList -match '([a-f0-9-]{36})\s+\(Ultimate Performance\)') {
 }
 powercfg /setacvalueindex scheme_current sub_processor PROCTHROTTLEMIN 100 2>$null
 powercfg /setacvalueindex scheme_current sub_processor PROCTHROTTLEMAX 100 2>$null
+# Disable PCIe Link State Power Management (ASPM = Off) and USB Selective Suspend (prevents mouse/Xbox Wireless Adapter/GPU wake stutters)
+powercfg /setacvalueindex scheme_current SUB_PCIEXPRESS ASPM 0 2>$null
+powercfg /setacvalueindex scheme_current 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0 2>$null
 powercfg /setactive scheme_current 2>$null
-Write-Host "[OK] Active Power Plan: $(powercfg /getactivescheme) (AC CPU Min/Max = 100%)" -ForegroundColor Green
+Write-Host "[OK] Active Power Plan: $(powercfg /getactivescheme) (AC CPU=100%, PCIe ASPM=Off, USB Suspend=Off)" -ForegroundColor Green
 
-# 2. Local AI / Ollama Hardware Acceleration
+# 2. Local AI / Ollama Hardware Acceleration & VRAM Guardrails
 if ($Mode -in @("All", "Work")) {
     [Environment]::SetEnvironmentVariable('OLLAMA_FLASH_ATTENTION', '1', 'User')
     [Environment]::SetEnvironmentVariable('OLLAMA_KV_CACHE_TYPE', 'q8_0', 'User')
     [Environment]::SetEnvironmentVariable('OLLAMA_NUM_PARALLEL', '2', 'User')
-    Write-Host "[OK] Set OLLAMA_FLASH_ATTENTION=1, OLLAMA_KV_CACHE_TYPE=q8_0, OLLAMA_NUM_PARALLEL=2" -ForegroundColor Green
+    [Environment]::SetEnvironmentVariable('OLLAMA_MAX_LOADED_MODELS', '1', 'User')
+    [Environment]::SetEnvironmentVariable('OLLAMA_KEEP_ALIVE', '10m', 'User')
+    Write-Host "[OK] Set OLLAMA_FLASH_ATTENTION=1, KV_CACHE=q8_0, NUM_PARALLEL=2, MAX_LOADED_MODELS=1, KEEP_ALIVE=10m" -ForegroundColor Green
 
     # 3. Corporate Network & Cloud AI Compatibility (Node.js IPv4 Priority & Windows Certificate Store)
     $currentNodeOpts = [Environment]::GetEnvironmentVariable('NODE_OPTIONS', 'User')
@@ -95,6 +100,11 @@ if ($Mode -in @("All", "Gaming")) {
     if (-not (Test-Path $dxRegPath)) { New-Item -Path $dxRegPath -Force | Out-Null }
     Set-ItemProperty -Path $dxRegPath -Name 'DirectXUserGlobalSettings' -Value 'SwapEffectUpgradeEnable=1;' -Force -ErrorAction SilentlyContinue
     Write-Host "[OK] Enabled DirectX Windowed Flip-Model Optimization & Auto Game Mode" -ForegroundColor Green
+
+    $warpActive = Get-Process | Where-Object { $_.ProcessName -match 'warp-svc|Cloudflare WARP' } -ErrorAction SilentlyContinue
+    if ($warpActive) {
+        Write-Host "[TIP] Cloudflare WARP is currently running in the background; pause/disconnect WARP before online gaming for lowest ping." -ForegroundColor Yellow
+    }
 }
 Write-Host "[OK] Tuned UI responsiveness (MenuShowDelay=10ms), disabled background Store app wakeups & GameDVR" -ForegroundColor Green
 
@@ -178,6 +188,37 @@ Set-ItemProperty -Path $dnsCachePath -Name "MaxCacheEntryTtlLimit" -Value 86400 
 Set-ItemProperty -Path $dnsCachePath -Name "MaxNegativeCacheTtl" -Value 5 -Type DWord -Force
 
 Write-Host "[OK] Unlocked OS Network Stack, 55,535 Ephemeral Ports, DNS Client Cache (86400s/5s), and disabled Windows Update P2P uploads" -ForegroundColor Green
+
+# 5b. Windows Defender Targeted Dev/AI Cache Exclusions (reduces MsMpEng.exe CPU spikes during model loads & builds)
+if ($Mode -in @("All", "Work")) {
+    $devExclusions = @(
+        (Join-Path $HOME ".ollama"),
+        (Join-Path $env:LOCALAPPDATA "ms-playwright"),
+        (Join-Path $env:LOCALAPPDATA "npm-cache"),
+        (Join-Path $env:LOCALAPPDATA "uv\cache")
+    )
+    $addedExcl = 0
+    foreach ($exPath in $devExclusions) {
+        if (Test-Path $exPath) {
+            try {
+                Add-MpPreference -ExclusionPath $exPath -ErrorAction Stop
+                $addedExcl++
+            } catch {}
+        }
+    }
+    if ($addedExcl -gt 0) {
+        Write-Host "[OK] Added Windows Defender real-time exclusions for $addedExcl local AI/Dev cache folders" -ForegroundColor Green
+    }
+}
+
+# 5c. Disable NIC Receive Segment Coalescing (RSC) for lower ping jitter in online games
+try {
+    $rscAdapters = Get-NetAdapterRsc -ErrorAction SilentlyContinue | Where-Object { $_.IPv4Enabled -eq $true -or $_.IPv6Enabled -eq $true }
+    foreach ($ra in $rscAdapters) {
+        Disable-NetAdapterRsc -Name $ra.Name -ErrorAction SilentlyContinue
+        Write-Host "[OK] Disabled NIC RSC on $($ra.Name) for lower ping jitter" -ForegroundColor Green
+    }
+} catch {}
 
 # 6. Enable TCPNoDelay & TcpAckFrequency=1 on Active Physical Interfaces
 $nics = Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled = True" |

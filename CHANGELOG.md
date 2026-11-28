@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-11-28
+
+### Added
+- **Hardware Latency & Input Stability (`scripts/optimize-workstation.ps1`):**
+  - Disables `PCIe Link State Power Management (ASPM = Off)` and `USB Selective Suspend = Disabled` in the active power plan to eliminate micro-stutters on GPUs, gaming mice, and wireless controllers (e.g. Xbox Wireless Adapter).
+  - Adds a clear warning in `-Mode Gaming` / `-Mode All` when Cloudflare WARP is running in the background.
+  - Disables NIC Receive Segment Coalescing (`RSC`) when enabled to reduce online game ping jitter.
+- **Local AI VRAM Guardrails & Defender Dev/AI Exclusions (`scripts/optimize-workstation.ps1`, `scripts/optimize-wsl2.ps1`):**
+  - Sets `OLLAMA_MAX_LOADED_MODELS=1` and `OLLAMA_KEEP_ALIVE=10m` (backed up and restored in `backup-and-rollback.ps1`) so 12GB–16GB GPUs avoid spilling models into slow system RAM and release VRAM automatically when switching to games.
+  - Auto-caps WSL2 `memory=` in `~/.wslconfig` to ~50% of host physical RAM (4GB–16GB) to prevent memory starvation on Windows.
+  - Adds targeted Windows Defender real-time scan exclusions for standard local AI/Dev cache directories (`~/.ollama`, `ms-playwright`, `npm-cache`, `uv/cache`).
+- **RAM XMP Audit, TCP Congestion Provider & DNS Speed Race (`scripts/diagnose-network-ai.ps1`):**
+  - Detects RAM configured clock speed and warns if DDR4 is stuck at base JEDEC `2133 MHz` (XMP disabled in BIOS).
+  - Benchmarks live DNS lookup latency across Cloudflare (`1.1.1.1`), Google (`8.8.8.8`), and Quad9 (`9.9.9.9`) so users can pick the fastest resolver for their ISP route.
+- **Advanced GPU Reference (`references/gpu-tensor-unlock.md`):**
+  - Added technical documentation for `Zagitta/gpu-unlock` (NVIDIA RTX 20/30/40 Tensor Core FP16/BF16/TF32 half-rate unlock), covering Linux kernel module vs. Windows UEFI pre-boot, AI vs. Gaming impact, and Secure Boot / thermal caveats.
+
 ## [2.2.0] - 2026-11-28
 
 ### Added

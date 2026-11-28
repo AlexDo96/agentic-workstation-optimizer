@@ -145,6 +145,18 @@ try {
     Write-Host "DNS Lookup Latency                    : Unavailable in restricted shell" -ForegroundColor Yellow
 }
 
+# DNS Speed Race (Cloudflare vs Google vs Quad9)
+$dnsRaceResults = @()
+try {
+    foreach ($d in @(@{Name="Cloudflare";IP="1.1.1.1"}, @{Name="Google";IP="8.8.8.8"}, @{Name="Quad9";IP="9.9.9.9"})) {
+        $swD = [System.Diagnostics.Stopwatch]::StartNew()
+        $null = Resolve-DnsName -Name "github.com" -Server $d.IP -Type A -DnsOnly -ErrorAction Stop
+        $swD.Stop()
+        $dnsRaceResults += "{0}({1})={2}ms" -f $d.Name, $d.IP, [math]::Round($swD.Elapsed.TotalMilliseconds, 1)
+    }
+    Write-Host ("DNS Speed Race (github.com)           : " + ($dnsRaceResults -join " | ")) -ForegroundColor Green
+} catch {}
+
 $aiEndpoints = @(
     @{ Name = "Anthropic (Claude Code / API)"; Url = "https://api.anthropic.com" },
     @{ Name = "OpenAI (Codex / Cursor / API)"; Url = "https://api.openai.com" },
@@ -197,6 +209,17 @@ $osMem       = $null
 try { $osMem = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop } catch {}
 $totalRamGB  = if ($osMem) { [math]::Round($osMem.TotalVisibleMemorySize / 1MB, 1) } else { "N/A" }
 $freeRamGB   = if ($osMem) { [math]::Round($osMem.FreePhysicalMemory / 1MB, 2) } else { "N/A" }
+$ramClockStr = "N/A"
+try {
+    $dimms = Get-CimInstance Win32_PhysicalMemory -ErrorAction Stop
+    $speeds = ($dimms | ForEach-Object { "$($_.ConfiguredClockSpeed) MHz" }) | Select-Object -Unique
+    $minSpd = ($dimms | Measure-Object -Property ConfiguredClockSpeed -Minimum).Minimum
+    $ramClockStr = ($speeds -join ", ") + $(if ($minSpd -and $minSpd -le 2133) { " (Base JEDEC - check BIOS XMP for +10-15% FPS!)" } else { " (XMP/Rated Active)" })
+} catch {}
+$tcpCongestion = "N/A"
+try {
+    $tcpCongestion = (Get-NetTCPSetting -SettingName Internet -ErrorAction Stop).CongestionProvider
+} catch {}
 
 $hags        = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -ErrorAction SilentlyContinue).HwSchMode
 $dxFlip      = (Get-ItemProperty 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings
@@ -214,6 +237,8 @@ Write-Host "Active Power Plan         : $powerScheme"
 Write-Host "CPU PrioritySeparation    : $prioControl (Default=2, Target=38 [0x26 Foreground Boost])"
 Write-Host "CPU PowerThrottlingOff    : $pwrThrottle (1=Disabled background throttling)"
 Write-Host "System Physical RAM       : $freeRamGB GB Free / $totalRamGB GB Total"
+Write-Host "RAM Clock Speed (XMP)     : $ramClockStr"
+Write-Host "TCP Congestion Provider   : $tcpCongestion"
 Write-Host "RAM SvcHostSplitThreshold : $svcSplit KB (Consolidates svchost.exe when >= Total RAM KB)"
 Write-Host "GPU HAGS (HwSchMode)      : $hags (1=Disabled, 2=Enabled)"
 Write-Host "DirectX Windowed Flip     : $dxFlip"

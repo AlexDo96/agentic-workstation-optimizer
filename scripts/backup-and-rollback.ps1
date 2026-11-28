@@ -109,9 +109,11 @@ if ($Action -eq "Backup") {
             TCPNoDelay                 = if ($ifProps) { $ifProps.TCPNoDelay } else { $null }
         }
         UserEnv = [ordered]@{
-            OLLAMA_FLASH_ATTENTION = [Environment]::GetEnvironmentVariable('OLLAMA_FLASH_ATTENTION', 'User')
-            OLLAMA_KV_CACHE_TYPE   = [Environment]::GetEnvironmentVariable('OLLAMA_KV_CACHE_TYPE', 'User')
-            OLLAMA_NUM_PARALLEL    = [Environment]::GetEnvironmentVariable('OLLAMA_NUM_PARALLEL', 'User')
+            OLLAMA_FLASH_ATTENTION   = [Environment]::GetEnvironmentVariable('OLLAMA_FLASH_ATTENTION', 'User')
+            OLLAMA_KV_CACHE_TYPE     = [Environment]::GetEnvironmentVariable('OLLAMA_KV_CACHE_TYPE', 'User')
+            OLLAMA_NUM_PARALLEL      = [Environment]::GetEnvironmentVariable('OLLAMA_NUM_PARALLEL', 'User')
+            OLLAMA_MAX_LOADED_MODELS = [Environment]::GetEnvironmentVariable('OLLAMA_MAX_LOADED_MODELS', 'User')
+            OLLAMA_KEEP_ALIVE        = [Environment]::GetEnvironmentVariable('OLLAMA_KEEP_ALIVE', 'User')
             UV_HTTP_TIMEOUT        = [Environment]::GetEnvironmentVariable('UV_HTTP_TIMEOUT', 'User')
             PIP_DEFAULT_TIMEOUT    = [Environment]::GetEnvironmentVariable('PIP_DEFAULT_TIMEOUT', 'User')
             NODE_OPTIONS           = [Environment]::GetEnvironmentVariable('NODE_OPTIONS', 'User')

@@ -1,6 +1,6 @@
 {
   "name": "agentic-workstation-optimizer",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "PowerShell toolkit and multi-agent skill (Claude Code, Cursor, Google Antigravity, OpenCode, Codex) to diagnose and optimize Windows hardware, software, gaming frame pacing, network throughput, Bufferbloat, DNS cache, corporate Cloud AI connectivity, E2E testing ports, WSL2, and Ollama.",
   "main": "SKILL.md",
   "scripts": {

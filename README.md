@@ -243,7 +243,8 @@ agentic-workstation-optimizer/
 │   └── agent/network-doctor.md                   # OpenCode subagent definition
 ├── assets/                                       # Real-world Speedtest benchmark images
 ├── references/
-│   └── router-optimization.md                    # Home GPON ONT & Wi-Fi 6 (160MHz) guide
+│   ├── gpu-tensor-unlock.md                      # Optional reference: Zagitta/gpu-unlock (RTX 20/30/40 AI)
+│   └── router-optimization.md                    # Home GPON ONT, Wi-Fi 6 (160MHz) & MikroTik/OpenWrt guide
 ├── scripts/
 │   ├── backup-and-rollback.ps1                   # Automatic JSON snapshot & 1-click rollback
 │   ├── diagnose-network-ai.ps1                   # Read-only hardware, network & AI audit

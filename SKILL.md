@@ -87,3 +87,6 @@ powershell -ExecutionPolicy Bypass -File "<path-to-skill>/scripts/backup-and-rol
 
 ### Step 6: Router / Wi-Fi 6 Configuration (Optional, Home Networks Only)
 See [references/router-optimization.md](./references/router-optimization.md).
+
+### Step 7: Advanced Consumer GPU Tensor Core Unlock (Optional Reference)
+See [references/gpu-tensor-unlock.md](./references/gpu-tensor-unlock.md) for details on `Zagitta/gpu-unlock` (RTX 20/30/40 AI compute vs. Secure Boot / UEFI trade-offs).
