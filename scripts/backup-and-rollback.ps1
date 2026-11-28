@@ -75,6 +75,8 @@ if ($Action -eq "Backup") {
 
     $activePowerStr = (powercfg /getactivescheme) | Out-String
     $activePowerGuid = if ($activePowerStr -match '([a-f0-9-]{36})') { $matches[1] } else { "381b4222-f694-41f0-9685-ff5bb260df2e" }
+    $tcpCongestion = "cubic"
+    try { $tcpCongestion = ((Get-NetTCPSetting -SettingName Internet -ErrorAction Stop).CongestionProvider).ToLower() } catch {}
 
     $snapshot = [ordered]@{
         Timestamp               = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
@@ -82,6 +84,7 @@ if ($Action -eq "Backup") {
         AdapterName             = if ($primaryAdapter) { $primaryAdapter.Name } else { "" }
         InterfaceRegistryPath   = $ifRegPath
         ActivePowerSchemeGuid   = $activePowerGuid
+        TcpCongestionProvider   = $tcpCongestion
         Registry = [ordered]@{
             NetworkThrottlingIndex     = $sysProfile.NetworkThrottlingIndex
             SystemResponsiveness       = $sysProfile.SystemResponsiveness
@@ -233,7 +236,10 @@ if ($Action -eq "Rollback") {
         }
     }
     netsh int ipv4 set dynamicport tcp start=49152 num=16384 | Out-Null
-    Write-Host "[OK] Restored Windows Registry & TCP Dynamic Port Range" -ForegroundColor Green
+    if ($snap.TcpCongestionProvider) {
+        netsh int tcp set supplemental template=internet congestionprovider=$($snap.TcpCongestionProvider) 2>$null | Out-Null
+    }
+    Write-Host "[OK] Restored Windows Registry, TCP Congestion Provider & Dynamic Port Range" -ForegroundColor Green
 
     # 5. Restore NIC Hardware Properties
     if ($snap.AdapterName -and $snap.NicAdvancedProperties) {

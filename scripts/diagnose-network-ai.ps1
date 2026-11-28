@@ -220,6 +220,22 @@ $tcpCongestion = "N/A"
 try {
     $tcpCongestion = (Get-NetTCPSetting -SettingName Internet -ErrorAction Stop).CongestionProvider
 } catch {}
+$vbsStatusStr = "N/A"
+try {
+    $dg = Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\Microsoft\Windows\DeviceGuard -ErrorAction Stop
+    $vbsStatusStr = if ($dg.VirtualizationBasedSecurityStatus -eq 2) { "Running (HVCI=$(if ($dg.SecurityServicesRunning -contains 2) { 'On - safe, ~5% gaming CPU overhead' } else { 'Off' }))" } else { "Off" }
+} catch {}
+$msiSummary = "N/A"
+try {
+    $msiDevs = Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object { $_.PNPClass -in @('Display','Net') -and $_.PNPDeviceID -like 'PCI\*' -and $_.Status -eq 'OK' }
+    $msiList = @()
+    foreach ($d in $msiDevs) {
+        $mp = "HKLM:\SYSTEM\CurrentControlSet\Enum\$($d.PNPDeviceID)\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties"
+        $mv = if (Test-Path $mp) { (Get-ItemProperty $mp -ErrorAction SilentlyContinue).MSISupported } else { 0 }
+        $msiList += "$($d.Name)=$mv"
+    }
+    if ($msiList.Count -gt 0) { $msiSummary = $msiList -join " | " }
+} catch {}
 
 $hags        = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -ErrorAction SilentlyContinue).HwSchMode
 $dxFlip      = (Get-ItemProperty 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings
@@ -238,7 +254,9 @@ Write-Host "CPU PrioritySeparation    : $prioControl (Default=2, Target=38 [0x26
 Write-Host "CPU PowerThrottlingOff    : $pwrThrottle (1=Disabled background throttling)"
 Write-Host "System Physical RAM       : $freeRamGB GB Free / $totalRamGB GB Total"
 Write-Host "RAM Clock Speed (XMP)     : $ramClockStr"
-Write-Host "TCP Congestion Provider   : $tcpCongestion"
+Write-Host "TCP Congestion Provider   : $tcpCongestion (Windows 11 Target=BBR2)"
+Write-Host "PCIe MSI Mode (GPU/NIC)   : $msiSummary (1=MSI Enabled)"
+Write-Host "VBS / Core Isolation      : $vbsStatusStr"
 Write-Host "RAM SvcHostSplitThreshold : $svcSplit KB (Consolidates svchost.exe when >= Total RAM KB)"
 Write-Host "GPU HAGS (HwSchMode)      : $hags (1=Disabled, 2=Enabled)"
 Write-Host "DirectX Windowed Flip     : $dxFlip"

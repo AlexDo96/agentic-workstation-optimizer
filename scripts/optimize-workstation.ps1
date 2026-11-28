@@ -220,6 +220,14 @@ try {
     }
 } catch {}
 
+# 5d. Enable TCP BBR2 Congestion Control on Windows 11 (if supported by OS build)
+try {
+    $bbrOut = (netsh int tcp set supplemental template=internet congestionprovider=bbr2 2>&1) | Out-String
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "[OK] Enabled TCP BBR2 congestion control (lower Bufferbloat & better throughput under packet loss)" -ForegroundColor Green
+    }
+} catch {}
+
 # 6. Enable TCPNoDelay & TcpAckFrequency=1 on Active Physical Interfaces
 $nics = Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled = True" |
     Where-Object { $_.Description -notmatch 'Virtual|VPN|WARP|Loopback' }
