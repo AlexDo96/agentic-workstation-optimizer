@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-11-28
+
+### Added
+- **Bufferbloat Diagnostics (`scripts/diagnose-network-ai.ps1`):** Measures concurrent Loaded Ping to `1.1.1.1` during the 25MB Cloudflare download, calculates latency inflation (`+X ms`), and reports a Bufferbloat grade (`A+` through `D`).
+- **DNS Cache Tuning & Benchmark (`scripts/optimize-workstation.ps1`, `scripts/diagnose-network-ai.ps1`, `scripts/backup-and-rollback.ps1`):**
+  - Tunes Windows DNS Client Cache (`MaxCacheTtl = 86400s`, `MaxCacheEntryTtlLimit = 86400s`, `MaxNegativeCacheTtl = 5s`) with automatic backup and rollback.
+  - Benchmarks upstream vs. local cached DNS resolution latency and compares Cloudflare IPv4 (`1.1.1.1`) vs. Native IPv6 (`2606:4700:4700::1111`) ping to detect ISP CGNAT overhead.
+- **Wi-Fi Spectrum & Channel Congestion Scanner (`scripts/scan-wifi-channels.ps1`):**
+  - Scans nearby 2.4GHz and 5GHz APs using native Windows `netsh wlan show networks mode=bssid`, with automatic fallback to an attached Android phone over `adb` for Ethernet-only desktop PCs.
+- **Advanced Router Guide (`references/router-optimization.md`):**
+  - Added guidance for MikroTik / OpenWrt / AsusWRT routers covering SQM / FQ-CoDel (keeping FastTrack enabled), Native IPv6 to bypass CGNAT, router DNS cache + prefetch (`dnsproxy` / `NextDNS IPv6`), and safe IoT-aware channel changes.
+
 ## [2.1.0] - 2026-11-08
 
 ### Added

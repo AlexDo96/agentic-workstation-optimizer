@@ -51,3 +51,29 @@ Many ISP Mesh routers lock `BandSteering = On` on `SSID Index 1` (combining 2.4G
 ### D. Enable UPnP & Reserve Static DHCP IP
 - **UPnP (`Application -> UPnP`):** Enable `UPnP` so real-time communication apps, dev tunnels, and games can open direct NAT mappings without relay latency.
 - **DHCP Static IP (`Network -> LAN -> DHCP Static IP`):** Bind the workstation's MAC address to its current IPv4 address so port mappings and QoS rules remain permanent.
+
+---
+
+## 4. Advanced Router Tuning (MikroTik / OpenWrt / AsusWRT)
+
+If your home network uses a dedicated router behind a bridged ONT (e.g., MikroTik RouterOS 7+, OpenWrt, AsusWRT-Merlin):
+
+### A. Control Bufferbloat with SQM / FQ-CoDel (While Keeping FastTrack)
+- If `diagnose-network-ai.ps1` reports high **Loaded Ping** (`Bufferbloat Grade C or D`), enable **FQ-CoDel** or **CAKE** Smart Queue Management (SQM) on your WAN interface.
+- **MikroTik RouterOS 7+:** Configure an `fq-codel` interface queue on the WAN/bridge interface rather than simple queues so `FastTrack` stays active for 1 Gbps fiber throughput without maxing out router CPU.
+- **OpenWrt (`luci-app-sqm`):** Select `cake` with `piece_of_cake.qos` and set ingress/egress ceilings to `~90-95%` of your measured line speed.
+
+### B. Enable Native IPv6 to Bypass ISP CGNAT
+- Many ISPs (e.g., Viettel, FPT, VNPT) place residential IPv4 customers behind Carrier-Grade NAT (CGNAT), adding extra hops and 10-20ms of latency.
+- Enabling **Native IPv6 (DHCPv6-PD / SLAAC)** on your home router gives devices direct global IPv6 routing, often dropping WAN ping to Cloudflare (`2606:4700:4700::1111`) and global CDNs by 10-15ms.
+- *Note:* Use `diagnose-network-ai.ps1` to verify `Cloudflare Ping IPv4 vs IPv6`. Only rely on IPv6 at home when external IPv6 connectivity is confirmed; keep `NODE_OPTIONS=--dns-result-order=ipv4first` on corporate networks with broken IPv6 routes.
+
+### C. Router-Level DNS Cache + Prefetch (`dnsproxy` / `unbound` / `NextDNS IPv6`)
+- Enable local DNS caching and **prefetch** on your router (or local `dnsproxy` / AdGuard Home / Pi-hole instance) and increase the DNS cache size (`cache-size`).
+- Repeat DNS lookups drop from `25-125 ms` down to `< 5 ms`.
+- If using encrypted DNS (NextDNS / Cloudflare DoH / DoT), configure both IPv4 and IPv6 upstreams so IPv6-capable clients resolve directly without fallback delays.
+
+### D. Safe Wi-Fi Channel Selection (Avoid Dropping IoT Devices)
+1. Run `scripts/scan-wifi-channels.ps1` (uses native Windows `netsh wlan` or an attached Android phone via `adb`) to find the least congested 2.4GHz (`1`, `6`, `11`) and 5GHz channels.
+2. Before changing the router's 2.4GHz channel, inspect the connected clients list to ensure smart speakers, cameras, and IoT devices are not pinned to a legacy region/channel (avoid channels `12-13` for US-spec IoT devices).
+3. Clean up unused firewall rules and disable verbose firewall logging to keep router CPU usage low under load.

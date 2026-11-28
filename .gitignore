@@ -1,3 +1,5 @@
 # Ignore machine-local snapshots and generated scorecard reports
 backups/*.json
 BENCHMARK_REPORT.md
+
+*.zip

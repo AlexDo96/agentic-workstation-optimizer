@@ -83,7 +83,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | **RAM & Bộ nhớ vật lý** | Đặt `SvcHostSplitThresholdInKB` theo tổng dung lượng RAM để gộp các tiến trình `svchost.exe`; gọi hàm Win32 `EmptyWorkingSet` (`psapi.dll`) thu hồi RAM trống từ các tiến trình nền. | `All`, `Work`, `Gaming` |
 | **Ổ cứng SSD & NTFS** | Bật `LongPathsEnabled = 1`, tắt cập nhật thời gian truy cập file (`disablelastaccess = 1`), tắt tạo tên file ngắn kiểu cũ (`8dot3name set 1`), đảm bảo bật lệnh `TRIM` cho SSD. | `All`, `Work`, `Gaming` |
 | **Phần mềm & Giao diện Windows** | Giảm trễ menu xuống `MenuShowDelay = 10` ms, tắt đánh thức ngầm ứng dụng Store (`GlobalUserDisabled = 1`), tắt upload P2P của Windows Update (`DODownloadMode = 0`), dọn `%TEMP%`. | `All`, `Work`, `Gaming` |
-| **Tốc độ mạng & Card LAN** | Đặt `NetworkThrottlingIndex = 0xffffffff`, `SystemResponsiveness = 0`, `NonBestEffortLimit = 0`, nâng `Receive/Transmit Buffers = 2048`, tắt `EEE`/`ULP`/`ITR`, bật `TCPNoDelay = 1`. | `All`, `Work`, `Gaming` |
+| **Tốc độ mạng, DNS Cache & Card LAN** | Đặt `NetworkThrottlingIndex = 0xffffffff`, `SystemResponsiveness = 0`, `NonBestEffortLimit = 0`, nâng `Receive/Transmit Buffers = 2048`, tắt `EEE`/`ULP`/`ITR`, bật `TCPNoDelay = 1`, tối ưu Windows DNS Cache (`MaxCacheTtl = 86400s`, `MaxNegativeCacheTtl = 5s`), đo **Bufferbloat (Idle vs Loaded Ping)** và so sánh **IPv4 vs IPv6 (CGNAT)**. | `All`, `Work`, `Gaming` |
+| **Quét phổ sóng Wi-Fi** | Quét các điểm phát 2.4GHz & 5GHz xung quanh qua `netsh wlan` trên Windows hoặc điện thoại Android cắm `adb` để đề xuất kênh ít nhiễu nhất (`scripts/scan-wifi-channels.ps1`). | Chạy độc lập |
 | **Mạng công ty & Cloud AI** | Đặt `NODE_OPTIONS=--dns-result-order=ipv4first`, `NODE_USE_SYSTEM_CA=1`, `git http.sslBackend=schannel`, đo ngưỡng MTU qua VPN *(không đụng vào DNS, AD hay VPN công ty)*. | `All`, `Work` |
 | **Automation Test & Công cụ Dev** | Mở rộng lên `55.535` cổng tạm thời (`MaxUserPort = 65534`), giảm `TcpTimedWaitDelay = 30s`, đặt `git http.postBuffer = 500MB`, `UV_HTTP_TIMEOUT = 120s`. | `All`, `Work` |
 | **AI cục bộ (Ollama) & WSL2** | Đặt `OLLAMA_FLASH_ATTENTION = 1`, `OLLAMA_KV_CACHE_TYPE = q8_0`, tắt model Ollama treo trong VRAM, đóng WebDriver kẹt ngầm, cấu hình `.wslconfig` (`networkingMode=mirrored`, `autoMemoryReclaim=gradual`). | `All`, `Work` |
@@ -110,10 +111,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\optimize-workstation.ps1 -Mod
 # 3. Thu hồi RAM trống, tắt model Ollama đang chiếm VRAM và đóng các tiến trình WebDriver chạy ngầm
 powershell -ExecutionPolicy Bypass -File .\scripts\free-ai-resources.ps1
 
-# 4. Cấu hình mạng Mirrored và tự thu hồi RAM cho WSL2 / Docker
+# 4. Quét phổ sóng Wi-Fi 2.4GHz / 5GHz xung quanh để tìm kênh ít nhiễu nhất (Windows Wi-Fi hoặc ADB Android)
+powershell -ExecutionPolicy Bypass -File .\scripts\scan-wifi-channels.ps1
+
+# 5. Cấu hình mạng Mirrored và tự thu hồi RAM cho WSL2 / Docker
 powershell -ExecutionPolicy Bypass -File .\scripts\optimize-wsl2.ps1
 
-# 5. Khôi phục toàn bộ cài đặt của máy về trạng thái ban đầu
+# 6. Khôi phục toàn bộ cài đặt của máy về trạng thái ban đầu
 powershell -ExecutionPolicy Bypass -File .\scripts\backup-and-rollback.ps1 -Action Rollback
 ```
 
@@ -245,7 +249,8 @@ agentic-workstation-optimizer/
 │   ├── diagnose-network-ai.ps1                   # Kiểm tra phần cứng, mạng & độ trễ API AI (Read-only)
 │   ├── free-ai-resources.ps1                     # Thu hồi RAM (Win32 EmptyWorkingSet) & giải phóng VRAM
 │   ├── optimize-workstation.ps1                  # Script tối ưu chính (-Mode All | Work | Gaming)
-│   └── optimize-wsl2.ps1                         # Cấu hình mạng Mirrored & tự thu hồi RAM cho WSL2
+│   ├── optimize-wsl2.ps1                         # Cấu hình mạng Mirrored & tự thu hồi RAM cho WSL2
+│   └── scan-wifi-channels.ps1                    # Quét phổ sóng Wi-Fi 2.4GHz / 5GHz tìm kênh sạch nhất
 ├── AGENTS.md                                     # Hướng dẫn chung cho Windsurf / GitHub Copilot
 ├── CHANGELOG.md                                  # Lịch sử phiên bản
 ├── CONTRIBUTING.md                               # Quy chuẩn đóng góp & yêu cầu sao lưu/khôi phục

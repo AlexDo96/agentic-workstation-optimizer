@@ -169,7 +169,15 @@ Set-ItemProperty -Path $doConfigPath -Name "DODownloadMode" -Value 0 -Type DWord
 Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" -Name "MaxUserPort" -Value 65534 -Type DWord -Force
 Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" -Name "TcpTimedWaitDelay" -Value 30 -Type DWord -Force
 netsh int ipv4 set dynamicport tcp start=10000 num=55535 | Out-Null
-Write-Host "[OK] Unlocked OS Network Stack, 55,535 Ephemeral Ports, and disabled Windows Update P2P uploads" -ForegroundColor Green
+
+# Tune Windows DNS Client Cache (24h positive cache, 5s negative cache to prevent stale failures on VPN/Wi-Fi switches)
+$dnsCachePath = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters"
+if (-not (Test-Path $dnsCachePath)) { New-Item -Path $dnsCachePath -Force | Out-Null }
+Set-ItemProperty -Path $dnsCachePath -Name "MaxCacheTtl" -Value 86400 -Type DWord -Force
+Set-ItemProperty -Path $dnsCachePath -Name "MaxCacheEntryTtlLimit" -Value 86400 -Type DWord -Force
+Set-ItemProperty -Path $dnsCachePath -Name "MaxNegativeCacheTtl" -Value 5 -Type DWord -Force
+
+Write-Host "[OK] Unlocked OS Network Stack, 55,535 Ephemeral Ports, DNS Client Cache (86400s/5s), and disabled Windows Update P2P uploads" -ForegroundColor Green
 
 # 6. Enable TCPNoDelay & TcpAckFrequency=1 on Active Physical Interfaces
 $nics = Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled = True" |

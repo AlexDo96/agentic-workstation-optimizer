@@ -2,9 +2,9 @@
 .SYNOPSIS
     Read-only diagnostic script for Windows Hardware, Software, Network, Gaming, QA Automation & AI readiness:
     1. Active Network Adapters & Hardware Properties (Buffers, EEE, ULP, ITR)
-    2. Windows TCP Stack, Ephemeral Ports (Playwright/Appium/API) & File System I/O (NTFS, SSD)
-    3. Corporate Network Check (IPv6 vs IPv4 routing, non-fragmented VPN MTU, TLS CA)
-    4. Cloud AI Provider API Latency (Anthropic, OpenAI, Gemini, OpenRouter, GitHub) & CDN Speed
+    2. Windows TCP Stack, Ephemeral Ports (Playwright/Appium/API), DNS Cache & File System I/O (NTFS, SSD)
+    3. Corporate Network Check (IPv4 vs IPv6 CGNAT comparison, non-fragmented VPN MTU, TLS CA)
+    4. Bufferbloat Test (Idle vs Loaded Ping), DNS Lookup Speed (Cold vs Cached), Cloud AI API Latency & CDN Speed
     5. Hardware & Software Performance (CPU Power Plan & Scheduler, RAM SvcHost Split, GPU HAGS & Gaming MMCSS, Windows UI & Background Apps, WSL2, Ollama)
     6. Optional Markdown Summary Report (-SaveReport)
 #>
@@ -44,11 +44,12 @@ if ($primaryAdapter) {
 }
 
 Write-Host "================================================================" -ForegroundColor Cyan
-Write-Host "   2. OS NETWORK STACK, EPHEMERAL PORTS & SSD / FILE SYSTEM I/O" -ForegroundColor Cyan
+Write-Host "   2. OS NETWORK STACK, DNS CACHE, EPHEMERAL PORTS & SSD I/O" -ForegroundColor Cyan
 Write-Host "================================================================" -ForegroundColor Cyan
 $sysProfile = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' -ErrorAction SilentlyContinue
 $psched     = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Psched' -ErrorAction SilentlyContinue
 $tcpParams  = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -ErrorAction SilentlyContinue
+$dnsCache   = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' -ErrorAction SilentlyContinue
 $fileSystem = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -ErrorAction SilentlyContinue
 
 Write-Host ("NetworkThrottlingIndex : {0} (Default=10, Unlocked=4294967295 / 0xffffffff)" -f $sysProfile.NetworkThrottlingIndex)
@@ -56,6 +57,7 @@ Write-Host ("SystemResponsiveness   : {0}% (Default=20%, Unlocked=0%)" -f $sysPr
 Write-Host ("QoS NonBestEffortLimit : {0} (Unlocked=0)" -f $psched.NonBestEffortLimit)
 Write-Host ("Ephemeral MaxUserPort  : {0} (Default=N/A [16k ports], Target=65534 [55k ports])" -f $tcpParams.MaxUserPort)
 Write-Host ("TcpTimedWaitDelay      : {0}s (Default=120s, Target=30s)" -f $tcpParams.TcpTimedWaitDelay)
+Write-Host ("DNS MaxCacheTtl        : {0}s | MaxNegativeCacheTtl: {1}s (Target=86400s / 5s)" -f $dnsCache.MaxCacheTtl, $dnsCache.MaxNegativeCacheTtl)
 Write-Host ("Win32 LongPathsEnabled : {0} (1=Enabled)" -f $fileSystem.LongPathsEnabled)
 Write-Host ("NTFS DisableLastAccess : {0} (0=Enabled [Slower I/O], 1=Disabled [Faster I/O])" -f $fileSystem.NtfsDisableLastAccessUpdate)
 Write-Host ("NTFS Disable8dot3Names : {0} (1=Disabled legacy short names [Faster I/O])" -f $fileSystem.NtfsDisable8dot3NameCreation)
@@ -74,7 +76,7 @@ foreach ($nic in $activeNics) {
 }
 
 Write-Host "`n================================================================" -ForegroundColor Cyan
-Write-Host "   3. CORPORATE NETWORK, IPV6 ROUTING & VPN MTU CHECK" -ForegroundColor Cyan
+Write-Host "   3. CORPORATE NETWORK, IPV4 VS IPV6 (CGNAT) & VPN MTU CHECK" -ForegroundColor Cyan
 Write-Host "================================================================" -ForegroundColor Cyan
 $vpnProcs = Get-Process | Where-Object { $_.ProcessName -match 'warp|vpn|wireguard|openvpn|tailscale|zerotier|cisco|forti|globalprotect|zscaler|steam|onedrive|dropbox' }
 if ($vpnProcs) {
@@ -92,6 +94,14 @@ Write-Host "IPv6 Connectivity (Anthropic) : $(if ($ipv6Test -and $ipv6Test -ne '
 Write-Host "NODE_OPTIONS (IPv4 Priority)  : $nodeOpts (Target: --dns-result-order=ipv4first)"
 Write-Host "NODE_USE_SYSTEM_CA (Corp SSL) : $nodeCa (Target: 1)"
 
+# Compare IPv4 vs IPv6 Native Ping to Cloudflare (detects if native IPv6 bypasses ISP CGNAT)
+$cfV4Ms = "N/A"; $cfV6Ms = "N/A"
+$cfV4Out = (ping -4 -n 3 -w 1500 1.1.1.1 2>$null) | Out-String
+if ($cfV4Out -match "Average = (\d+)ms") { $cfV4Ms = "$($matches[1]) ms" }
+$cfV6Out = (ping -6 -n 3 -w 1500 2606:4700:4700::1111 2>$null) | Out-String
+if ($cfV6Out -match "Average = (\d+)ms") { $cfV6Ms = "$($matches[1]) ms" }
+Write-Host "Cloudflare Ping IPv4 vs IPv6  : IPv4=$cfV4Ms | IPv6=$cfV6Ms"
+
 $mtuCeiling = 1500
 foreach ($payload in @(1472, 1464, 1440, 1400, 1360)) {
     $pingMtu = (ping -n 1 -w 1000 -f -l $payload 8.8.8.8 2>$null) | Out-String
@@ -103,7 +113,7 @@ foreach ($payload in @(1472, 1464, 1440, 1400, 1360)) {
 Write-Host ("Effective Non-Fragmented MTU  : {0} bytes {1}" -f $mtuCeiling, $(if ($mtuCeiling -lt 1492) { "(Reduced MTU due to VPN/Tunnel overhead)" } else { "(Standard Ethernet / PPPoE Fiber MTU)" }))
 
 Write-Host "`n================================================================" -ForegroundColor Cyan
-Write-Host "   4. CLOUD AI PROVIDER API LATENCY & DOWNLOAD SPEED" -ForegroundColor Cyan
+Write-Host "   4. BUFFERBLOAT (IDLE VS LOADED), DNS CACHE & CLOUD AI LATENCY" -ForegroundColor Cyan
 Write-Host "================================================================" -ForegroundColor Cyan
 $gw = if ($activeNics) { ($activeNics | Where-Object { $_.DefaultIPGateway } | Select-Object -First 1).DefaultIPGateway[0] } else { $null }
 $gwPingMs = "N/A"
@@ -117,6 +127,23 @@ $googlePingMs = "N/A"
 $gOut = (ping -n 3 8.8.8.8) | Out-String
 if ($gOut -match "Average = (\d+)ms") { $googlePingMs = "$($matches[1]) ms" }
 Write-Host "Google DNS (8.8.8.8) Average Ping     : $googlePingMs" -ForegroundColor Green
+
+# DNS Resolution Benchmark (Cold vs Cached Repeat Lookup)
+$dnsColdMs = "N/A"; $dnsCachedMs = "N/A"
+try {
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $null = Resolve-DnsName -Name "api.openai.com" -Type A -DnsOnly -ErrorAction Stop
+    $sw.Stop()
+    $dnsColdMs = [math]::Round($sw.Elapsed.TotalMilliseconds, 1)
+
+    $sw.Restart()
+    $null = Resolve-DnsName -Name "api.openai.com" -Type A -ErrorAction Stop
+    $sw.Stop()
+    $dnsCachedMs = [math]::Round($sw.Elapsed.TotalMilliseconds, 1)
+    Write-Host "DNS Lookup Latency (api.openai.com)   : Upstream=${dnsColdMs} ms | Local Cache=${dnsCachedMs} ms" -ForegroundColor Green
+} catch {
+    Write-Host "DNS Lookup Latency                    : Unavailable in restricted shell" -ForegroundColor Yellow
+}
 
 $aiEndpoints = @(
     @{ Name = "Anthropic (Claude Code / API)"; Url = "https://api.anthropic.com" },
@@ -134,13 +161,29 @@ foreach ($ep in $aiEndpoints) {
     Write-Host ("{0,-32} -> {1}" -f $ep.Name, $timing)
 }
 
-Write-Host "`n-> Testing 25MB Download Speed from Cloudflare CDN..." -ForegroundColor Gray
+# Bufferbloat Test: Run 25MB Cloudflare download while pinging 1.1.1.1 concurrently
+Write-Host "`n-> Running 25MB Download + Concurrent Loaded Ping (Bufferbloat Test)..." -ForegroundColor Gray
+$idlePingNum = if ($cfV4Ms -match '^(\d+)') { [int]$matches[1] } else { $null }
+$loadedPingMs = "N/A"; $bufferbloatDelta = "N/A"; $bufferbloatGrade = "N/A"
+$pingJob = Start-Job -ScriptBlock { (ping -4 -n 6 -w 1500 1.1.1.1 2>$null) | Out-String }
 $speedBytes = curl.exe -4 -o NUL -s -w "%{speed_download}" https://speed.cloudflare.com/__down?bytes=25000000
+$loadedOut = Receive-Job -Job $pingJob -Wait -AutoRemoveJob
+
 $mbps = 0
 if ($speedBytes -match '^\d+') {
     $mbps = [math]::Round(([double]$speedBytes * 8) / 1000000, 2)
     $mbs  = [math]::Round([double]$speedBytes / 1000000, 2)
-    Write-Host "Single-Stream Cloudflare Throughput: $mbps Mbps ($mbs MB/s)" -ForegroundColor Green
+    Write-Host "Single-Stream Cloudflare Throughput   : $mbps Mbps ($mbs MB/s)" -ForegroundColor Green
+}
+if ($loadedOut -match "Average = (\d+)ms") {
+    $loadedNum = [int]$matches[1]
+    $loadedPingMs = "$loadedNum ms"
+    if ($null -ne $idlePingNum) {
+        $delta = [math]::Max(0, $loadedNum - $idlePingNum)
+        $bufferbloatDelta = "+$delta ms"
+        $bufferbloatGrade = if ($delta -le 5) { "A+ (No Bufferbloat)" } elseif ($delta -le 20) { "A (Low)" } elseif ($delta -le 50) { "B (Moderate)" } elseif ($delta -le 100) { "C (High - Enable SQM/FQ-CoDel on router)" } else { "D (Severe - Enable SQM/FQ-CoDel on router)" }
+        Write-Host "Bufferbloat (1.1.1.1 Idle -> Loaded)  : $cfV4Ms -> $loadedPingMs ($bufferbloatDelta) | Grade: $bufferbloatGrade" -ForegroundColor $(if ($delta -le 20) { "Green" } else { "Yellow" })
+    }
 }
 
 Write-Host "`n================================================================" -ForegroundColor Cyan
@@ -221,13 +264,17 @@ if ($SaveReport) {
 | **TCPNoDelay (Nagle Disabled)** | `$tcpNoDelayStatus` | `1` |
 | **Ephemeral MaxUserPort** | `$($tcpParams.MaxUserPort)` | `65534 (55k ports)` |
 | **TcpTimedWaitDelay** | `$($tcpParams.TcpTimedWaitDelay)s` | `30s` |
-| **Effective Non-Fragmented MTU** | `$mtuCeiling bytes` | `1500 bytes` |
+| **DNS Cache TTL / Negative TTL** | `$($dnsCache.MaxCacheTtl)s / $($dnsCache.MaxNegativeCacheTtl)s` | `86400s / 5s` |
+| **Effective Non-Fragmented MTU** | `$mtuCeiling bytes` | `>= 1492 bytes` |
 
-## 2. Latency & Cloud AI API Handshake
+## 2. Bufferbloat, DNS Cache & Cloud AI API Handshake
 | Metric / Endpoint | Result |
 | :--- | :--- |
 | **Default Gateway Ping** | `$gwPingMs` |
 | **Google DNS (`8.8.8.8`) Ping** | `$googlePingMs` |
+| **Cloudflare Ping (IPv4 vs IPv6)** | `IPv4=$cfV4Ms \| IPv6=$cfV6Ms` |
+| **Bufferbloat (Idle -> Loaded)** | `$cfV4Ms -> $loadedPingMs ($bufferbloatDelta) \| $bufferbloatGrade` |
+| **DNS Lookup (Upstream -> Cache)** | `${dnsColdMs} ms -> ${dnsCachedMs} ms` |
 | **Single-Stream CDN Speed** | **`$mbps Mbps`** |
 | **Anthropic (`api.anthropic.com`)** | `$($aiResults["Anthropic (Claude Code / API)"])` |
 | **OpenAI (`api.openai.com`)** | `$($aiResults["OpenAI (Codex / Cursor / API)"])` |

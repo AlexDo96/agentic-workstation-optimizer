@@ -57,6 +57,7 @@ if ($Action -eq "Backup") {
     $pwrThrottle = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' -ErrorAction SilentlyContinue
     $psched      = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Psched' -ErrorAction SilentlyContinue
     $tcpParams   = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -ErrorAction SilentlyContinue
+    $dnsCache    = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' -ErrorAction SilentlyContinue
     $gfxDrivers  = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -ErrorAction SilentlyContinue
     $fileSystem  = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -ErrorAction SilentlyContinue
     $gameBar     = Get-ItemProperty 'HKCU:\Software\Microsoft\GameBar' -ErrorAction SilentlyContinue
@@ -94,6 +95,8 @@ if ($Action -eq "Backup") {
             NonBestEffortLimit         = $psched.NonBestEffortLimit
             MaxUserPort                = $tcpParams.MaxUserPort
             TcpTimedWaitDelay          = $tcpParams.TcpTimedWaitDelay
+            DnsMaxCacheTtl             = if ($dnsCache) { $dnsCache.MaxCacheTtl } else { $null }
+            DnsMaxNegativeCacheTtl     = if ($dnsCache) { $dnsCache.MaxNegativeCacheTtl } else { $null }
             HwSchMode                  = $gfxDrivers.HwSchMode
             LongPathsEnabled           = $fileSystem.LongPathsEnabled
             NtfsDisableLastAccess      = $fileSystem.NtfsDisableLastAccessUpdate
@@ -203,6 +206,16 @@ if ($Action -eq "Rollback") {
         Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" -Name "TcpTimedWaitDelay" -Value $snap.Registry.TcpTimedWaitDelay -Type DWord -Force
     } else {
         Remove-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" -Name "TcpTimedWaitDelay" -ErrorAction SilentlyContinue
+    }
+    if ($null -ne $snap.Registry.DnsMaxCacheTtl) {
+        Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters" -Name "MaxCacheTtl" -Value $snap.Registry.DnsMaxCacheTtl -Type DWord -Force
+    } else {
+        Remove-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters" -Name "MaxCacheTtl" -ErrorAction SilentlyContinue
+    }
+    if ($null -ne $snap.Registry.DnsMaxNegativeCacheTtl) {
+        Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters" -Name "MaxNegativeCacheTtl" -Value $snap.Registry.DnsMaxNegativeCacheTtl -Type DWord -Force
+    } else {
+        Remove-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters" -Name "MaxNegativeCacheTtl" -ErrorAction SilentlyContinue
     }
 
     if ($snap.InterfaceRegistryPath -and (Test-Path $snap.InterfaceRegistryPath)) {

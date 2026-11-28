@@ -83,7 +83,8 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 | **RAM & Working Set** | Sets `SvcHostSplitThresholdInKB` to match total physical RAM; trims idle background working-set pages via Win32 `EmptyWorkingSet` (`psapi.dll`). | `All`, `Work`, `Gaming` |
 | **SSD & NTFS File I/O** | Enables `LongPathsEnabled = 1`, disables NTFS `LastAccess` writes (`disablelastaccess = 1`), disables legacy 8.3 short names (`8dot3name set 1`), verifies SSD `TRIM`. | `All`, `Work`, `Gaming` |
 | **Windows UI & Background** | Sets `MenuShowDelay = 10` ms, disables background Store app wakeups (`GlobalUserDisabled = 1`), disables Windows Update P2P uploads (`DODownloadMode = 0`), cleans `%TEMP%`. | `All`, `Work`, `Gaming` |
-| **Network Stack & NIC** | Sets `NetworkThrottlingIndex = 0xffffffff`, `SystemResponsiveness = 0`, `NonBestEffortLimit = 0`, NIC `Receive/Transmit Buffers = 2048`, disables `EEE`/`ULP`/`ITR`, sets `TCPNoDelay = 1`. | `All`, `Work`, `Gaming` |
+| **Network Stack, DNS Cache & NIC** | Sets `NetworkThrottlingIndex = 0xffffffff`, `SystemResponsiveness = 0`, `NonBestEffortLimit = 0`, NIC `Receive/Transmit Buffers = 2048`, disables `EEE`/`ULP`/`ITR`, sets `TCPNoDelay = 1`, tunes Windows DNS Client Cache (`MaxCacheTtl = 86400s`, `MaxNegativeCacheTtl = 5s`), and tests **Bufferbloat (Idle vs Loaded Ping)** + **IPv4 vs IPv6 (CGNAT)**. | `All`, `Work`, `Gaming` |
+| **Wi-Fi Spectrum Scanner** | Scans nearby 2.4GHz and 5GHz APs via native Windows `netsh wlan` or an attached Android device (`adb`) to recommend the cleanest channels (`scripts/scan-wifi-channels.ps1`). | Standalone |
 | **Corporate Cloud AI** | Sets `NODE_OPTIONS=--dns-result-order=ipv4first`, `NODE_USE_SYSTEM_CA=1`, `git http.sslBackend=schannel`, probes VPN MTU ceiling *(never touches corporate DNS, AD, or VPN profiles)*. | `All`, `Work` |
 | **QA Automation & Tooling** | Expands ephemeral ports to `55,535` (`MaxUserPort = 65534`), lowers `TcpTimedWaitDelay = 30s`, sets `git http.postBuffer = 500MB`, `UV_HTTP_TIMEOUT = 120s`. | `All`, `Work` |
 | **Local AI & WSL2** | Sets `OLLAMA_FLASH_ATTENTION = 1`, `OLLAMA_KV_CACHE_TYPE = q8_0`, unloads idle Ollama models, closes orphaned WebDrivers, configures `.wslconfig` (`networkingMode=mirrored`, `autoMemoryReclaim=gradual`). | `All`, `Work` |
@@ -110,10 +111,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\optimize-workstation.ps1 -Mod
 # 3. Free GPU VRAM (idle Ollama models), close leftover WebDrivers, and trim idle System RAM
 powershell -ExecutionPolicy Bypass -File .\scripts\free-ai-resources.ps1
 
-# 4. Configure WSL2 Mirrored Networking and automatic RAM reclaim
+# 4. Scan nearby 2.4GHz / 5GHz Wi-Fi channels (via Windows Wi-Fi or attached Android ADB)
+powershell -ExecutionPolicy Bypass -File .\scripts\scan-wifi-channels.ps1
+
+# 5. Configure WSL2 Mirrored Networking and automatic RAM reclaim
 powershell -ExecutionPolicy Bypass -File .\scripts\optimize-wsl2.ps1
 
-# 5. Revert all changes back to your original system state
+# 6. Revert all changes back to your original system state
 powershell -ExecutionPolicy Bypass -File .\scripts\backup-and-rollback.ps1 -Action Rollback
 ```
 
@@ -245,7 +249,8 @@ agentic-workstation-optimizer/
 │   ├── diagnose-network-ai.ps1                   # Read-only hardware, network & AI audit
 │   ├── free-ai-resources.ps1                     # Win32 EmptyWorkingSet RAM trim & VRAM cleanup
 │   ├── optimize-workstation.ps1                  # Main optimizer (-Mode All | Work | Gaming)
-│   └── optimize-wsl2.ps1                         # WSL2 Mirrored Networking & RAM reclaim
+│   ├── optimize-wsl2.ps1                         # WSL2 Mirrored Networking & RAM reclaim
+│   └── scan-wifi-channels.ps1                    # 2.4GHz / 5GHz Wi-Fi channel interference scanner
 ├── AGENTS.md                                     # Universal instructions for Windsurf / Copilot
 ├── CHANGELOG.md                                  # Release history
 ├── CONTRIBUTING.md                               # Contribution & rollback requirements
